@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "key": "sample-cancel-before",
+  "policy": "keyed",
+  "evidence": "complete",
+  "expected": 0,
+  "events": [
+    {"at":0,"type":"request","attempt":"a"},
+    {"at":1,"type":"cancel","attempt":"a"},
+    {"at":2,"type":"commit","attempt":"a"}
+  ]
+}

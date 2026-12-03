@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "key": "sample-duplicate",
+  "policy": "keyed",
+  "evidence": "complete",
+  "expected": 1,
+  "events": [
+    {"at":0,"type":"request","attempt":"a"},
+    {"at":0,"type":"request","attempt":"b"},
+    {"at":1,"type":"commit","attempt":"a"},
+    {"at":1,"type":"commit","attempt":"b"},
+    {"at":2,"type":"ack","attempt":"a"},
+    {"at":2,"type":"ack","attempt":"b"}
+  ]
+}

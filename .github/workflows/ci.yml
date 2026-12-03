@@ -1,0 +1,75 @@
+name: Verify ActionReceipt
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish v1.0.0 from verified main after every job passes
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ['3.9', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest discover -s tests -v
+      - run: python tools/build_zipapp.py
+      - run: python dist/action-receipt.pyz demo lost-retry --json
+      - run: python examples/node_adapter.py lost-retry
+
+  release:
+    name: Publish verified archive
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Package and verify
+        shell: bash
+        run: |
+          python tools/build_zipapp.py > SHA256SUMS.txt
+          cp docs/quickstart.zh-CN.html dist/
+          (cd dist && sha256sum quickstart.zh-CN.html) >> SHA256SUMS.txt
+          (cd dist && sha256sum --check ../SHA256SUMS.txt)
+          python dist/action-receipt.pyz demo lost-retry
+          test "$(python dist/action-receipt.pyz --version)" = 'ActionReceipt 1.0.0'
+      - name: Publish v1.0.0
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq .commit.sha)" = "$GITHUB_SHA"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v1.0.0" --silent 2>/dev/null; then
+            echo 'The v1.0.0 tag already exists.' >&2
+            exit 1
+          fi
+          gh release create v1.0.0 --target "$GITHUB_SHA" --title 'ActionReceipt v1.0.0' \
+            --notes 'Offline duplicate-action and ambiguous-outcome tests. Run python action-receipt.pyz demo lost-retry. Open quickstart.zh-CN.html for the Chinese walkthrough.' \
+            dist/action-receipt.pyz SHA256SUMS.txt docs/quickstart.zh-CN.html

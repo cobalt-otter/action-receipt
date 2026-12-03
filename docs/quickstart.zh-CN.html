@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>ActionReceipt · 五分钟离线入门</title>
+<style>
+:root{color-scheme:light;--ink:#172623;--muted:#4e645e;--rule:#cbd9d2;--paper:#f8f9f4;--green:#155642;--mint:#e1f0e5;--amber:#764c10;--red:#903c31}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}main,header,footer{max-width:58rem;margin:auto;padding:0 2rem}
+header{padding-top:2.5rem}.mast{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--rule);padding-bottom:1rem}.mast b{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;letter-spacing:-.04em}.mast span{font-size:.85rem;color:var(--muted)}
+h1{font-size:clamp(2.35rem,7vw,4.6rem);line-height:1.12;letter-spacing:-.065em;font-weight:760;margin:2.4rem 0 1rem;max-width:12em}h2{font-size:1.55rem;line-height:1.4;margin:2.15rem 0 .6rem;letter-spacing:-.04em}p{margin:.6rem 0 1rem}.intro{font-size:1.12rem;max-width:43rem;color:var(--muted)}
+nav{display:flex;gap:1.1rem;flex-wrap:wrap;margin:1.5rem 0;border-bottom:1px solid var(--rule);padding-bottom:1rem}a{color:var(--green);text-underline-offset:.24em}a:focus-visible{outline:3px solid var(--amber);outline-offset:4px}
+pre{overflow-x:auto;margin:.8rem 0;padding:1rem 1.2rem;line-height:1.6;background:#17372e;color:#eff8f1;border-radius:.55rem;tab-size:2}code,.num{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.91em}p code,td code{background:#e7ede6;border-radius:.25em;padding:.12em .26em}
+.trace{border-left:3px solid #5c9075;padding:.2rem 0 .2rem 1.1rem;margin:1rem 0}.trace p{margin:.38rem 0}.trace b{display:inline-block;min-width:4.8rem;color:var(--green);font-family:ui-monospace,Menlo,monospace}.receipt{background:var(--mint);padding:.9rem 1.1rem;border:1px solid #b5ceb9;border-radius:.5rem}.receipt p{margin:0}.hint{font-size:.92rem;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}.card{border:1px solid var(--rule);padding:1rem;border-radius:.55rem;background:#fff}.card h3{margin:0 0 .4rem;font-size:1.05rem}.card p{margin:.2rem 0}.bad{color:var(--red)}.unknown{color:var(--amber)}.table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;margin:.8rem 0 1.4rem;text-align:left}th,td{vertical-align:top;padding:.5rem .6rem;border-bottom:1px solid var(--rule)}th{color:var(--muted);font-size:.86rem}footer{padding-top:1rem;padding-bottom:2rem;color:var(--muted);font-size:.9rem}details{border:1px solid var(--rule);border-radius:.55rem;padding:.7rem 1rem}summary{cursor:pointer;color:var(--green);font-weight:600}
+@media(max-width:560px){main,header,footer{padding-left:1rem;padding-right:1rem}.grid{grid-template-columns:1fr}.mast{align-items:baseline}.mast span{font-size:.75rem}td,th{padding:.35rem}.trace b{min-width:4rem}}
+@media print{body{background:white;font-size:11pt}header,main,footer{max-width:none}nav{display:none}h1{font-size:28pt}.card,.receipt,pre{break-inside:avoid}pre{white-space:pre-wrap;background:#eee;color:#111}.grid{display:block}}
+</style>
+</head>
+<body>
+<header>
+<div class="mast"><b>ActionReceipt</b><span>v1.0.0 · 离线入门</span></div>
+<h1>超时之后，<br>究竟写了几次？</h1>
+<p class="intro">用两次合成请求重现一次响应丢失。沿时间线看客户端经历了什么，再用操作键去查账本，核对最终的写入条数。</p>
+<nav aria-label="本页导航"><a href="#start">运行样例</a><a href="#read">读懂回执</a><a href="#change">修改样例</a><a href="#codes">退出码</a></nav>
+</header>
+<main>
+<section id="start">
+<h2>1. 运行响应丢失的样例</h2>
+<p>准备 Python 3.9 或更高版本。将发布页的 <code>action-receipt.pyz</code> 下载到一个文件夹，在该文件夹打开终端，运行：</p>
+<pre><code>python action-receipt.pyz demo lost-retry</code></pre>
+<p class="hint">macOS 或 Linux 可将 <code>python</code> 换成 <code>python3</code>；Windows 可换成 <code>py -3</code>。如果下载了完整源码，在解压后的项目目录运行 <code>python -m action_receipt demo lost-retry</code>。这两种方式都只用本机 Python 标准库。</p>
+</section>
+<section id="read">
+<h2>2. 把时间线与账本对起来</h2>
+<p>同一个逻辑操作键为 <code>sample-lost-retry</code>。首次尝试叫 <code>a</code>，重试叫 <code>b</code>。下列刻度来自测试时钟，整个样例会直接运行完毕。</p>
+<div class="trace" aria-label="样例事件顺序">
+<p><b>0 → 1</b> 尝试 a 发出请求，账本写入一条记录。</p>
+<p><b>2</b> 客户端丢失响应，尚无法据此判断写入次数。</p>
+<p><b>3 → 5</b> 尝试 b 用原操作键重试。按键去重的账本保留原记录，客户端收到响应。</p>
+</div>
+<div class="receipt"><p><strong>最后一行</strong></p><p><code>PASS  outcome=one  recorded_effects=1  expected=1</code></p></div>
+<p>测试事先约定 <code>expected=1</code>。所有尝试结算后，按操作键查出 <code>recorded_effects=1</code>，所以通过。换成下面两个对照样例，可以验证调用方会不会把失败或证据不足当成成功。</p>
+<div class="grid">
+<div class="card"><h3 class="bad">重复落账 · FAIL</h3><p><code>demo double-write</code></p><p>改用每次追加的账本，两次尝试产生两条记录。预期仍为一条，退出码为 1。</p></div>
+<div class="card"><h3 class="unknown">证据不足 · UNKNOWN</h3><p><code>demo ambiguous</code></p><p>最终账本不可读，条数在 JSON 中为 <code>null</code>。此时即使客户端没有收到响应，也要保留“无法判定”，退出码为 3。</p></div>
+</div>
+</section>
+<section id="change">
+<h2>3. 写一个自己的取消用例</h2>
+<p>将下面的内容以 UTF-8 保存为 <code>cancel.json</code>。它先发请求，然后在同一刻度先取消、后尝试写入。同刻度的事件按数组顺序处理。</p>
+<pre><code>{
+  "version": 1,
+  "key": "sample-cancel-7",
+  "policy": "keyed",
+  "evidence": "complete",
+  "expected": 0,
+  "events": [
+    {"at": 0, "type": "request", "attempt": "a"},
+    {"at": 1, "type": "cancel",  "attempt": "a"},
+    {"at": 1, "type": "commit",  "attempt": "a"}
+  ]
+}</code></pre>
+<pre><code>python action-receipt.pyz run cancel.json --json</code></pre>
+<p>先看 <code>"outcome":"zero"</code> 和 <code>"recorded_effects":0</code>。现在交换最后两个事件的位置，保留 <code>"expected":0</code>，再跑一次。写入先发生，取消无法撤回那条记录，你会看到 <code>"verdict":"FAIL"</code>、实际条数 1。</p>
+</section>
+<section id="codes">
+<h2>让测试脚本读退出码</h2>
+<div class="table-wrap"><table><thead><tr><th scope="col">退出码</th><th scope="col">含义</th><th scope="col">示例</th></tr></thead><tbody>
+<tr><td class="num">0</td><td>PASS，已知条数与预期一致</td><td>取消在前，账本为零条</td></tr>
+<tr><td class="num">1</td><td>FAIL，已知条数与预期不一致</td><td>预期一条，实际两条</td></tr>
+<tr><td class="num">2</td><td>输入无效，错误原因写到标准错误</td><td>缺少字段、刻度倒退，或要求完整结算时仍有悬而未决的尝试</td></tr>
+<tr><td class="num">3</td><td>UNKNOWN，缺少最终账本证据</td><td>条数为 null</td></tr>
+</tbody></table></div>
+<details><summary>还可以验证哪些场景？</summary><p><code>demo duplicate</code> 模拟连点两次；<code>demo cancel-before</code> 和 <code>demo cancel-after</code> 对比取消时机。使用 <code>list</code> 可列出所有内置样例。每次运行都创建一个空的合成账本。</p></details>
+</section>
+</main>
+<footer><p>结果适用于当前合成账本与给定事件顺序。对邮件、支付等外部系统的实际写入次数，需要那些系统自己的证据。</p></footer>
+</body>
+</html>

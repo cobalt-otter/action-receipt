@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "key": "sample-double-write",
+  "policy": "append",
+  "evidence": "complete",
+  "expected": 1,
+  "events": [
+    {"at":0,"type":"request","attempt":"a"},
+    {"at":1,"type":"commit","attempt":"a"},
+    {"at":2,"type":"lost","attempt":"a"},
+    {"at":3,"type":"request","attempt":"b"},
+    {"at":4,"type":"commit","attempt":"b"},
+    {"at":5,"type":"ack","attempt":"b"}
+  ]
+}
