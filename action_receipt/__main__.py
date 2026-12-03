@@ -3,7 +3,7 @@
 import argparse
 import json
 import sys
-from importlib import resources
+from pkgutil import get_data
 
 from . import __version__
 from .engine import load_manifest, parse_manifest_bytes, run_manifest
@@ -57,8 +57,11 @@ def main():
         return 0
     try:
         if args.command == "demo":
-            resource = resources.files("action_receipt.scenarios") / (args.scenario + ".json")
-            manifest = parse_manifest_bytes(resource.read_bytes())
+            # The package loader handles both native paths and ZIP member names.
+            data = get_data("action_receipt.scenarios", args.scenario + ".json")
+            if data is None:
+                raise ValueError("the bundled scenario is unavailable")
+            manifest = parse_manifest_bytes(data)
         else:
             manifest = load_manifest(args.path)
         receipt = run_manifest(manifest)
