@@ -33,7 +33,7 @@ A manifest describes one synthetic operation in one run. Attempts sent on behalf
 | `at` | Integer tick, 0–1,000,000 inclusive, nondecreasing. Ties follow list order. Replay uses virtual time. |
 | `type` | `request`, `commit`, `ack`, `lost`, `cancel` |
 
-Use a UTF-8 JSON file of at most 65,536 bytes. Extra, missing and duplicate fields are input errors. All v1 fields above are required in their respective objects. Booleans are invalid in integer fields.
+Use a UTF-8 JSON file of at most 65,536 bytes. An optional leading UTF-8 byte order mark (BOM) counts toward this limit. Extra, missing and duplicate fields are input errors. All v1 fields above are required in their respective objects. Booleans are invalid in integer fields.
 
 ## Events and settlement
 

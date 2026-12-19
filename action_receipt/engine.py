@@ -266,7 +266,7 @@ def parse_manifest_bytes(data: bytes) -> Manifest:
     if len(data) > _MAX_BYTES:
         raise ValueError(f"manifest may contain at most {_MAX_BYTES} bytes (64 KiB)")
     try:
-        text = data.decode("utf-8")
+        text = data.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise ValueError("manifest is not valid UTF-8") from exc
     _bound_json_depth(text)

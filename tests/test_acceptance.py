@@ -204,6 +204,15 @@ class AcceptanceTests(unittest.TestCase):
         self.assertEqual(second.stderr, b"")
         self.assertEqual(first.stdout, second.stdout)
 
+    def test_single_utf8_bom_is_accepted_and_counts_toward_file_limit(self):
+        source = manifest(event(0, "request"), event(1, "commit"))
+        raw = json.dumps(source).encode("utf-8-sig")
+        result = self.run_cli(raw.ljust(MAX_BYTES, b" "))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, self.run_cli(source).stdout)
+        self.assert_invalid(self.run_cli(raw.ljust(MAX_BYTES + 1, b" ")))
+        self.assert_invalid(self.run_cli(b"\xef\xbb\xbf" + raw))
+
     def test_file_limit_accepts_exactly_64_kib_and_rejects_one_more_byte(self):
         raw = json.dumps(manifest(event(0, "request"), event(1, "commit"))).encode("utf-8")
         maximum = raw.ljust(MAX_BYTES, b" ")

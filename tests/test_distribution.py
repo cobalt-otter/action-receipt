@@ -1,14 +1,17 @@
 """Smoke test the actual artifact and the offline guide's worked example."""
 
+import hashlib
 from html.parser import HTMLParser
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,6 +44,18 @@ def invoke(*args, cwd):
 
 
 class DistributionTests(unittest.TestCase):
+    def test_build_with_unicode_filename_and_legacy_redirect(self):
+        with TemporaryDirectory() as folder:
+            app = Path(folder) / "离线 工具.pyz"
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "tools/build_zipapp.py"), "--out", str(app)],
+                cwd=folder, capture_output=True, timeout=15,
+                env={**os.environ, "PYTHONIOENCODING": "cp1252:strict"},
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            digest = hashlib.sha256(app.read_bytes()).hexdigest()
+            self.assertEqual(result.stdout.decode("utf-8").splitlines(), [digest + "  " + app.name])
+
     def test_reproducible_archive_runs_all_demos_outside_checkout(self):
         expected = {
             "duplicate": (0, 1), "lost-retry": (0, 1), "cancel-before": (0, 0),
@@ -63,6 +78,27 @@ class DistributionTests(unittest.TestCase):
                     self.assertEqual(packed.returncode, exit_code, packed.stderr)
                     self.assertEqual(packed.stdout, source.stdout)
                     self.assertEqual(json.loads(packed.stdout)["recorded_effects"], count)
+
+    def test_archive_excludes_local_scenarios_and_scratch_modules(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "tools").mkdir()
+            builder = root / "tools/build_zipapp.py"
+            shutil.copyfile(ROOT / "tools/build_zipapp.py", builder)
+            for name in ("LICENSE", "THIRD_PARTY.md"):
+                shutil.copyfile(ROOT / name, root / name)
+            package = root / "action_receipt"
+            shutil.copytree(ROOT / "action_receipt", package)
+            (package / "scenarios/local-copy.json").write_bytes(b"{}")
+            (package / "scratch.py").write_bytes(b"# local experiment")
+            archive = root / "standalone.pyz"
+            result = invoke(builder, "--out", archive, cwd=root)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            with zipfile.ZipFile(archive) as bundle:
+                names = bundle.namelist()
+                self.assertIn("action_receipt/scenarios/lost-retry.json", names)
+                self.assertNotIn("action_receipt/scenarios/local-copy.json", names)
+                self.assertNotIn("action_receipt/scratch.py", names)
 
     def test_tutorial_cancel_example_and_its_negative_control(self):
         page = (ROOT / "docs/quickstart.zh-CN.html").read_text(encoding="utf-8")

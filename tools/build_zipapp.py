@@ -4,18 +4,23 @@ import argparse
 import hashlib
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+import sys
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "action_receipt"
+# Only ship the runtime and bundled demos, even when a user has added local files.
+PACKAGE_FILES = (
+    "__init__.py", "__main__.py", "engine.py", "scenarios/__init__.py",
+    "scenarios/ambiguous.json", "scenarios/cancel-after.json", "scenarios/cancel-before.json",
+    "scenarios/double-write.json", "scenarios/duplicate.json", "scenarios/lost-retry.json",
+)
 ENTRY = b"from action_receipt.__main__ import main\nraise SystemExit(main())\n"
 
 
 def build(out):
     members = {"__main__.py": ENTRY}
-    for path in sorted(PACKAGE.rglob("*")):
-        if path.is_file() and "__pycache__" not in path.parts and path.suffix in {".py", ".json"}:
-            members[path.relative_to(ROOT).as_posix()] = path.read_bytes()
+    for name in PACKAGE_FILES:
+        members["action_receipt/" + name] = (ROOT / "action_receipt" / name).read_bytes()
     for name in ("LICENSE", "THIRD_PARTY.md"):
         members[name] = (ROOT / name).read_bytes()
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -39,4 +44,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=ROOT / "dist" / "action-receipt.pyz")
     destination = parser.parse_args().out
+    # Preserve exact filenames in redirected checksum lists on legacy code pages.
+    sys.stdout.reconfigure(encoding=None if sys.stdout.isatty() else "utf-8", errors="backslashreplace")
     print(f"{build(destination)}  {destination.name}")
