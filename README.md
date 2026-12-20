@@ -58,4 +58,6 @@ Local reference measurement on an arm64 Mac running macOS 27.2.1 and CPython 3.1
 
 The workflow runs the suite and archive smoke test on Windows, macOS and Linux. A published release includes the portable CLI, its checksum list and the standalone Chinese guide. The examples generate only synthetic identifiers and data.
 
-MIT. [License](LICENSE) · [Dependency notices](THIRD_PARTY.md)
+MITNC-1.0. [License](LICENSE) · [Dependency notices](THIRD_PARTY.md)
+
+本分支中本项目有权授权的原创材料使用 [MITNC-1.0](LICENSE)。已发布的旧版、第三方组件和单独标注许可的快照，均保留各自的原许可。
