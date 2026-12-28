@@ -70,7 +70,7 @@ class DistributionTests(unittest.TestCase):
                 self.assertRegex(result.stdout, r"^[a-f0-9]{64}  ")
             self.assertEqual(first.read_bytes(), second.read_bytes())
             version = invoke(first, "--version", cwd=directory)
-            self.assertEqual((version.returncode, version.stdout.strip()), (0, "ActionReceipt 1.0.0"))
+            self.assertEqual((version.returncode, version.stdout.strip()), (0, "ActionReceipt 1.1.0"))
             for name, (exit_code, count) in expected.items():
                 with self.subTest(name=name):
                     packed = invoke(first, "demo", name, "--json", cwd=directory)

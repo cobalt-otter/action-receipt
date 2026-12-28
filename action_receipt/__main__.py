@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sys
 from pkgutil import get_data
 
@@ -34,6 +35,10 @@ def _arguments():
     run.add_argument("path", metavar="FILE")
     for command in (demo, run):
         command.add_argument("--json", action="store_true", help="write a machine-readable receipt")
+        command.add_argument("--out", metavar="NEW_FILE.json",
+                             help="also save the JSON receipt to a new file (never overwrites)")
+        command.add_argument("--expect-verdict", choices=("PASS", "FAIL", "UNKNOWN"),
+                             help="exit 0 only if the receipt verdict equals this value, else exit 1")
     return parser.parse_args()
 
 
@@ -47,6 +52,30 @@ def _show(receipt):
     print(f"{receipt['verdict']}  outcome={receipt['outcome']}  "
           f"recorded_effects={count if count is not None else 'unknown'}  "
           f"expected={receipt['expected']}")
+
+
+def _save_json_new(path, receipt):
+    """Exclusively write a receipt and remove it again if writing fails partway."""
+    payload = (json.dumps(receipt, ensure_ascii=True, sort_keys=True, separators=(",", ":")) + "\n").encode("utf-8")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, flags, 0o600)
+    except FileExistsError:
+        raise ValueError(f"--out file already exists: {path}") from None
+    info = os.fstat(fd)
+    complete = False
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(payload)
+        complete = True
+    finally:
+        if not complete:
+            try:
+                current = os.stat(path, follow_symlinks=False)
+                if os.path.samestat(info, current):
+                    os.unlink(path)
+            except OSError:
+                pass
 
 
 def main():
@@ -65,6 +94,8 @@ def main():
         else:
             manifest = load_manifest(args.path)
         receipt = run_manifest(manifest)
+        if args.out:
+            _save_json_new(args.out, receipt)
     except (OSError, ValueError) as exc:
         print(f"action-receipt: {exc}", file=sys.stderr)
         return 2
@@ -72,6 +103,8 @@ def main():
         print(json.dumps(receipt, ensure_ascii=True, sort_keys=True, separators=(",", ":")))
     else:
         _show(receipt)
+    if args.expect_verdict is not None:
+        return 0 if receipt["verdict"] == args.expect_verdict else 1
     return EXIT[receipt["verdict"]]
 
 
