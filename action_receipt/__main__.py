@@ -37,6 +37,8 @@ def _arguments():
         command.add_argument("--json", action="store_true", help="write a machine-readable receipt")
         command.add_argument("--out", metavar="NEW_FILE.json",
                              help="also save the JSON receipt to a new file (never overwrites)")
+        command.add_argument("--expect-verdict", choices=("PASS", "FAIL", "UNKNOWN"),
+                             help="exit 0 only if the receipt verdict equals this value, else exit 1")
     return parser.parse_args()
 
 
@@ -101,6 +103,8 @@ def main():
         print(json.dumps(receipt, ensure_ascii=True, sort_keys=True, separators=(",", ":")))
     else:
         _show(receipt)
+    if args.expect_verdict is not None:
+        return 0 if receipt["verdict"] == args.expect_verdict else 1
     return EXIT[receipt["verdict"]]
 
 
