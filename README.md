@@ -14,6 +14,7 @@ Requires Python 3.9+. Extract the source archive, open a terminal in its root, a
 python -m action_receipt list
 python -m action_receipt demo lost-retry
 python -m action_receipt run action_receipt/scenarios/lost-retry.json --json
+python -m action_receipt run action_receipt/scenarios/lost-retry.json --out new-receipt.json
 ```
 
 The `lost-retry` fixture submits two attempts under one key. The first response is lost. The complete ledger contains one effect, so the final line reads `PASS  outcome=one  recorded_effects=1  expected=1`.

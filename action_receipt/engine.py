@@ -286,13 +286,21 @@ def parse_manifest_bytes(data: bytes) -> Manifest:
 
 
 def _open_regular_file(path: str, flags: int) -> int:
-    if not stat.S_ISREG(os.stat(path).st_mode):
-        raise ValueError("manifest path must name a regular file")
-    # Check again after opening. Nonblocking open avoids a POSIX FIFO race.
-    fd = os.open(path, flags | getattr(os, "O_NONBLOCK", 0))
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise ValueError("manifest path must name a regular file")
+        before = os.lstat(path)
+    except OSError as exc:
+        raise ValueError(f"manifest path cannot be inspected ({exc.strerror or 'I/O error'})") from exc
+    if stat.S_ISLNK(before.st_mode) or not stat.S_ISREG(before.st_mode):
+        raise ValueError("manifest path must name a regular file (symlinks are not allowed)")
+    open_flags = flags | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(path, open_flags)
+    except OSError:
+        raise
+    try:
+        after = os.fstat(fd)
+        if not stat.S_ISREG(after.st_mode) or not os.path.samestat(before, after):
+            raise ValueError("manifest regular file changed while it was being opened")
     except BaseException:
         os.close(fd)
         raise
